@@ -31,7 +31,8 @@
   var FIELD = "Field Conditions / Tactical TDY";
   var OCONUS = "OCONUS / Europe (Foreign)";
   var CONUS = "CONUS (Domestic)";
-  var GOV_LODGE = "Government / DoD Quarters Available";
+  var GOV_GTC = "Government-arranged lodging (charged to my GTC)";
+  var GOV_FREE = "Government quarters provided at no cost ($0)";
   var CNA = "DoD Lodging Full — Commercial Hotel (CNA required)";
   var COMMERCIAL = "Commercial Hotel (No DoD Lodging in Area)";
   var FLUID = "Cannot Book in Advance (Fluid Mission)";
@@ -81,7 +82,8 @@
   var TOPICS = [
     { category: "Per Diem & Meals", title: "Per Diem & M&IE", summary: "Per diem covers lodging, meals, and incidental expenses. Look up the rate for your TDY location and travel dates. On intermediate days, select Incidental Expenses (IE) only if all three meals are provided at no cost, or the Government Meal Rate (GMR) if all three are available at a government dining facility and your travel order directs you to use it. The first and last travel days are normally 75% of locality M&IE.", source: "perDiem" },
     { category: "Lodging", title: "Commercial Lodging & Third-Party Sites", summary: "When government quarters are unavailable, book through DTS or SATO and stay within the locality lodging rate. Do not book through third-party apps such as Booking.com, Hotels.com, Expedia, or Airbnb.", source: "commercial" },
-    { category: "Lodging", title: "Government Quarters", summary: "Use government quarters when they are available at your TDY location. Choosing commercial lodging instead usually limits reimbursement to the cost of government quarters unless your Authorizing Official approves an exception.", source: "dodLodging" },
+    { category: "Lodging", title: "Government Quarters", summary: "Use government quarters when they are available. If the unit or installation arranged lodging that still charges your GTC, such as IHG Army Hotels, billeting, or a unit room block booked outside DTS, keep lodging reimbursement on, do not book a second room in DTS, and attach the itemized zero-balance receipt. If quarters are provided at no cost, such as barracks or billeting billed directly to the unit, set lodging to $0. Choosing commercial lodging when government quarters are available usually limits reimbursement unless your Authorizing Official approves an exception.", source: "dodLodging" },
+    { category: "Lodging", title: "Government-Arranged Lodging on GTC vs. $0 Quarters", summary: "Government-arranged lodging charged to your GTC is reimbursable lodging: keep the nightly rate on the authorization, use Split Disbursement to pay the GTC, and claim the exact folio amount on the voucher. No-cost government quarters are different: do not book a hotel in DTS, set lodging to $0, and do not treat the stay as a GTC lodging charge.", source: "dodLodging" },
     { category: "Lodging", title: "Actual Expense Allowance (AEA)", summary: "If you cannot find lodging within the locality rate, request an Actual Expense Allowance from your Authorizing Official, preferably before travel begins. Reimbursement is limited to the amount approved.", source: "aea" },
     { category: "Lodging", title: "Conference & Event Lodging", summary: "You can usually book a hotel recommended by a conference or event, even if it is not the first Integrated Lodging Program (ILP) option. Enter the actual rate and get approval if it exceeds the allowed rate.", source: "conference" },
     { category: "Transportation", title: "Commercial Air & City Pair", summary: "Book flights through DTS or SATO and use the City Pair contract fare when available. Do not book official air travel on third-party sites.", source: "air" },
@@ -124,7 +126,8 @@
   var V_GOV_TOLL = "Yes — GOV tolls or parking only";
   var AUTH_GOV_TIP = "Government vehicle tip: if the unit fleet card only works at Esso or on post, estimate GOV fuel on the authorization if you expect to pay for it yourself. Claim the actual cost on your voucher under Government Automobile — GOV Auto – Fuel/Oil/Charging, with the itemized receipt and an explanation of why the fleet card could not be used.";
   var V_HOTEL = "Commercial Hotel — have itemized zero-balance folio";
-  var V_DOD = "DoD Lodging — have zero-balance receipt";
+  var V_DOD = "Government-arranged lodging (charged to GTC) — have itemized zero-balance receipt";
+  var V_GOV_FREE = "Government quarters provided at no cost ($0)";
   var V_NONE = "No Lodging / Field Conditions ($0)";
   var V_MISSING = "Missing a receipt (hotel, rental, or $75+ expense)";
   var V_MISS_LODGING = "Lodging receipt";
@@ -243,7 +246,7 @@
       out.push({ name: "Parking - TDY Area", from: from, why: "Estimate parking needed for official duties at the TDY location." });
     }
     if (a.location === OCONUS) {
-      if (a.lodging !== NO_LODGE || rental || a.transport === AIR || a.transport === POV || a.expenses === EXP_CONF || a.expenses === EXP_OTHER) {
+      if (!isZeroLodging(a) || rental || a.transport === AIR || a.transport === POV || a.expenses === EXP_CONF || a.expenses === EXP_OTHER) {
         out.push({ name: "Foreign Currency Conversion Fees", from: "From: OCONUS", why: "Travelers in Europe often forget this. Include fees charged for converting foreign currency on official purchases." });
       } else {
         out.push({ name: "Foreign Currency Conversion Fees (if applicable)", from: "From: OCONUS", why: "Travelers in Europe often forget this. Add it only if you pay for an official expense in foreign currency." });
@@ -281,10 +284,14 @@
     return [EXP_NONE, EXP_CONF, EXP_OTHER];
   }
 
+  function isZeroLodging(a) {
+    return a.lodging === NO_LODGE || a.lodging === GOV_FREE;
+  }
+
   function lodgingOptions(a) {
-    var all = [GOV_LODGE, CNA, COMMERCIAL, FLUID, NO_LODGE];
-    if (a.mission === FIELD) return [NO_LODGE, GOV_LODGE, CNA, COMMERCIAL, FLUID];
-    if (a.mission === SHORT) return [GOV_LODGE, CNA, COMMERCIAL, FLUID, NO_LODGE];
+    var all = [GOV_GTC, GOV_FREE, CNA, COMMERCIAL, FLUID, NO_LODGE];
+    if (a.mission === FIELD) return [NO_LODGE, GOV_FREE, GOV_GTC, CNA, COMMERCIAL, FLUID];
+    if (a.mission === SHORT) return [GOV_GTC, GOV_FREE, CNA, COMMERCIAL, FLUID, NO_LODGE];
     return all;
   }
 
@@ -348,6 +355,9 @@
   }
   function vHasLodging() {
     return state.v.lodging === V_HOTEL || state.v.lodging === V_DOD || (state.v.lodging === V_MISSING && state.v.missing === V_MISS_LODGING);
+  }
+  function vZeroLodging() {
+    return state.v.lodging === V_NONE || state.v.lodging === V_GOV_FREE;
   }
 
   function vComplete() {
@@ -439,9 +449,14 @@
     var a = state.a;
     var out = [];
     var commercial = a.lodging === CNA || a.lodging === COMMERCIAL;
-    if (a.lodging === GOV_LODGE) {
-      out.push("On the authorization, select government quarters. You are normally required to use them when available.");
-      out.push("If you choose commercial lodging instead, reimbursement is usually limited to the cost of government quarters unless your Authorizing Official approves an exception.");
+    if (a.lodging === GOV_GTC) {
+      out.push("Do NOT book a second room in DTS. Booking again would double-book lodging that the unit or installation already arranged.");
+      out.push("Keep the lodging confirmation. At checkout, get an itemized zero-balance receipt for the stay charged to your GTC.");
+      out.push("Examples include IHG Army Hotels, billeting, or a unit room block arranged outside DTS that still charges the traveler's GTC.");
+    }
+    if (a.lodging === GOV_FREE) {
+      out.push("Do NOT book a hotel in DTS. Government quarters are already provided at no cost to you.");
+      out.push("Set lodging to $0. Examples include barracks, billeting billed directly to the unit, or other free quarters.");
     }
     if (a.lodging === CNA) {
       out.push("Request a Certificate of Non-Availability (CNA) from DoD lodging before booking. Enter the CNA number in DTS and attach the certificate. Do not enter the CNA number on this page.");
@@ -460,7 +475,7 @@
     }
     if (a.lodging === NO_LODGE) out.push("Set the lodging rate to $0. Do not claim lodging reimbursement. If this is field duty, select FIELD CONDITIONS under Other Authorizations.");
     if (a.mission === SHORT) out.push("Submit the authorization as early as possible. If travel starts before approval, record your Authorizing Official's name and the date of oral approval in DTS.");
-    if (a.mission === FIELD && a.lodging && a.lodging !== NO_LODGE) out.push("You selected a field or tactical mission but also selected lodging. Confirm with your Authorizing Official which nights require lodging and which are under field conditions.");
+    if (a.mission === FIELD && a.lodging && !isZeroLodging(a)) out.push("You selected a field or tactical mission but also selected lodging. Confirm with your Authorizing Official which nights require lodging and which are under field conditions.");
     if (a.location === OCONUS) out.push("Use the foreign per diem rate for your destination and travel dates.");
     if (a.location === CONUS) out.push("Use the domestic per diem rate for your destination and travel dates.");
     return out;
@@ -498,7 +513,7 @@
   function authCharges() {
     var a = state.a;
     var charges = [];
-    if (a.lodging === GOV_LODGE) charges.push("government lodging, if charged to your GTC");
+    if (a.lodging === GOV_GTC) charges.push("government-arranged lodging charged to your GTC");
     if (a.lodging === CNA || a.lodging === COMMERCIAL) charges.push("commercial lodging");
     if (a.lodging === FLUID) charges.push("lodging booked during the mission, if needed");
     if (hasRental(a)) charges.push("rental car");
@@ -529,7 +544,17 @@
       note: "Enter the CNA number in DTS and attach the certificate.",
       template: "DoD lodging was not available for this TDY. Certificate of Non-Availability number: [CNA NUMBER]. Commercial lodging was booked because DoD lodging was full."
     });
-    if (a.mission === SHORT || a.mission === FIELD || a.lodging === FLUID || a.lodging === NO_LODGE) {
+    if (a.lodging === GOV_GTC) flags.push({
+      name: "LODGING NOT USED / DID NOT BOOK IN DTS",
+      note: "Explain that lodging was arranged outside DTS and will be paid with your GTC. Do not book a second room in DTS.",
+      template: "Government lodging was arranged directly by the unit/installation (e.g., DoD lodging / billeting block) outside DTS and will be paid via GTC; itemized zero-balance receipt will be attached on the voucher."
+    });
+    if (a.lodging === GOV_FREE) flags.push({
+      name: "LODGING NOT USED",
+      note: "Explain that government quarters were provided at no cost to the traveler.",
+      template: "Government quarters were provided at no cost to the traveler. No lodging reimbursement is claimed, and lodging is recorded as $0."
+    });
+    if ((a.mission === SHORT || a.mission === FIELD || a.lodging === FLUID || a.lodging === NO_LODGE) && a.lodging !== GOV_GTC && a.lodging !== GOV_FREE) {
       var template = "";
       var note = "Explain why lodging was not booked.";
       if (a.lodging === NO_LODGE) {
@@ -602,7 +627,7 @@
         html += '<p class="muted">Field conditions are listed first below because you selected a field or tactical mission. Choose the lodging you will actually use.</p>';
       }
       html += authChoice("lodging", "1c. Lodging Situation", lodgingOptions(a));
-      if (ready) html += resultCard("Lodging guidance", lodgingItems(), [a.lodging === GOV_LODGE || a.lodging === CNA ? "dodLodging" : "rates"]);
+      if (ready) html += resultCard("Lodging guidance", lodgingItems(), [a.lodging === GOV_GTC || a.lodging === GOV_FREE || a.lodging === CNA ? "dodLodging" : "rates"]);
       return html;
     }
 
@@ -627,7 +652,9 @@
         } else {
           html += "<p>Your selections do not indicate any additional expenses. Government transportation and your lodging choice do not add expenses here.</p>";
         }
-        if (a.lodging !== NO_LODGE) html += '<p class="muted">Enter your lodging cost in the Per Diem step and keep the lodging receipt.</p>';
+        if (a.lodging === GOV_GTC) html += '<p class="muted">Keep the itemized zero-balance lodging receipt. It is required on the voucher regardless of amount. Enter the lodging cost in the Per Diem step; do not zero it out.</p>';
+        else if (!isZeroLodging(a)) html += '<p class="muted">Enter your lodging cost in the Per Diem step and keep the lodging receipt.</p>';
+        else if (a.lodging === GOV_FREE) html += '<p class="muted">Government quarters are provided at no cost. Do not add a lodging expense, and set lodging to $0 in the Per Diem step.</p>';
         html += "</div>";
         if (expOptions.indexOf(EXP_NONE) === -1) html += '<p class="muted">Your earlier answers already indicate non-mileage expenses, so choose the first option if you have nothing else to add.</p>';
       }
@@ -648,10 +675,14 @@
       if (ready) {
         if (a.lodging === NO_LODGE) {
           html += '<div class="callout info"><h3>Lodging rate set to $0</h3><p>Set the lodging rate to $0. FIELD CONDITIONS will be added to your Review step.</p></div>';
+        } else if (a.lodging === GOV_FREE) {
+          html += '<div class="callout info"><h3>Lodging set to $0</h3><p>Government quarters were provided at no cost. Set lodging to $0. Do not claim lodging reimbursement.</p></div>';
+        } else if (a.lodging === GOV_GTC) {
+          html += '<div class="callout info"><h3>Keep lodging reimbursement on</h3><p>Do not zero out lodging. Enter the expected nightly rate that will be charged to your GTC, or leave the locality lodging cap as an estimate. On the voucher, match the exact folio rate from the itemized zero-balance receipt.</p></div>';
         } else {
-          html += "<p>" + esc(a.lodging === FLUID ? "Enter an estimated lodging rate within the locality limit and update it when the mission lodging is known." : a.lodging === GOV_LODGE ? "Enter the government quarters rate for your TDY dates." : "Enter the commercial lodging rate. If it exceeds the locality rate, request Actual Expense Allowance.") + "</p>";
+          html += "<p>" + esc(a.lodging === FLUID ? "Enter an estimated lodging rate within the locality limit and update it when the mission lodging is known." : "Enter the commercial lodging rate. If it exceeds the locality rate, request Actual Expense Allowance.") + "</p>";
         }
-        if (a.mission === FIELD && a.lodging !== NO_LODGE) html += "<p>For any nights under field conditions with no lodging, set those nights to $0. FIELD CONDITIONS will be added to your Review step.</p>";
+        if (a.mission === FIELD && !isZeroLodging(a)) html += "<p>For any nights under field conditions with no lodging, set those nights to $0. FIELD CONDITIONS will be added to your Review step.</p>";
         if (a.location === OCONUS) html += "<p>Use Foreign Per Diem rates from DTMO for your location and dates: " + sourceLink("perDiem") + "</p>";
         else html += "<p>Use domestic per diem rates from DTMO for your location and dates: " + sourceLink("rates") + "</p>";
         if (a.expenses === EXP_CONF) html += "<p>Check whether your conference or registration fee includes meals, and account for those meals below.</p>";
@@ -666,7 +697,7 @@
       html += '<p class="muted">Based on earlier steps: ' + esc(a.lodging) + " · " + esc(a.transport) + "</p>";
       html += authChoice("accounting", "5. LOA & Disbursement Status", likelyGTC ? [ACC_SPLIT, ACC_CROSS, ACC_EFT] : [ACC_EFT, ACC_CROSS, ACC_SPLIT]);
       if (ready) {
-        html += resultCard(likelyGTC ? "Split Disbursement to GTC" : "EFT to personal bank", [authDisbursement()].concat(a.transport === AIR ? ["Airfare paid by a Centrally Billed Account (CBA) should not be included in your individual GTC disbursement."] : []), ["gtc"]);
+        html += resultCard(likelyGTC ? "Split Disbursement to GTC" : "EFT to personal bank", [authDisbursement()].concat(a.lodging === GOV_GTC ? ["Government-arranged lodging charged to your GTC is a GTC charge. Use Split Disbursement so the lodging reimbursement pays off the GTC."] : []).concat(a.lodging === GOV_FREE ? ["No-cost government quarters are not a GTC lodging charge. Use Split Disbursement only if other costs, such as airfare, a rental car, or GOV fuel, will be charged to your GTC."] : []).concat(a.transport === AIR ? ["Airfare paid by a Centrally Billed Account (CBA) should not be included in your individual GTC disbursement."] : []), ["gtc"]);
         if (a.accounting === ACC_SPLIT) html += "<p>Confirm the unit line of accounting in DTS and set Split Disbursement to cover the charges on your GTC.</p>";
         if (a.accounting === ACC_CROSS) html += "<p>Get the line of accounting from the funding unit before submitting. Enter it only in DTS. " + (likelyGTC ? "Based on your trip, use Split Disbursement to your GTC." : "Based on your trip, EFT to your personal bank is likely sufficient.") + "</p>";
         if (a.accounting === ACC_EFT) html += "<p>Confirm the line of accounting in DTS and send reimbursement by EFT to your personal bank.</p>";
@@ -809,18 +840,21 @@
     });
     if (v.lodging === V_NONE) {
       checks.push({ from: "From: No Lodging", title: "No lodging", items: ["Set lodging to $0 and remove any lodging or lodging tax estimates. Do not claim lodging reimbursement."] });
+    } else if (v.lodging === V_GOV_FREE) {
+      checks.push({ from: "From: No-Cost Quarters", title: "Government quarters at no cost", items: ["Government quarters were provided at no cost to you. Set lodging to $0 and remove any lodging or lodging tax estimates. Do not claim lodging reimbursement, and do not treat the stay as a GTC lodging charge."] });
     } else if (v.lodging) {
       checks.push({
-        from: v.lodging === V_DOD ? "From: DoD Lodging" : v.lodging === V_HOTEL ? "From: Commercial Hotel" : "From: Missing Receipt",
+        from: v.lodging === V_DOD ? "From: Government-Arranged Lodging" : v.lodging === V_HOTEL ? "From: Commercial Hotel" : "From: Missing Receipt",
         title: "Lodging receipt",
         items: [
           "Every lodging expense needs an itemized receipt showing a zero balance, regardless of amount (JTR 010301-A). A booking confirmation or credit card statement is not a valid lodging receipt."
-        ].concat(vMulti() ? ["Collect one itemized zero-balance hotel folio for EACH hotel or stop where you paid for lodging. Match each folio to the exact dates you stayed there, with no overlapping or missing nights."] : [])
+        ].concat(v.lodging === V_DOD ? ["This stay was arranged outside DTS and charged to your GTC. Keep lodging reimbursement on, match the folio rate, and include the lodging charge in Split Disbursement."] : [])
+          .concat(vMulti() ? ["Collect one itemized zero-balance hotel folio for EACH hotel or stop where you paid for lodging. Match each folio to the exact dates you stayed there, with no overlapping or missing nights."] : [])
           .concat(["Remove personal charges, such as minibar items, from the amount you claim."])
           .concat(v.cna === V_CNA_YES ? ["Attach the Certificate of Non-Availability (CNA) and confirm its number is recorded in DTS."] : [])
       });
     }
-    if (v.lodging !== V_NONE && !vMixed()) checks.push({
+    if (!vZeroLodging() && v.lodging && !vMixed()) checks.push({
       from: vForeign() ? "From: OCONUS" : "From: CONUS",
       title: vForeign() ? "Foreign lodging tax" : "Domestic lodging tax",
       items: [vTaxText()].concat(vForeign() ? ["If part of your trip was in a non-foreign OCONUS area, such as Alaska, Hawaii, or Puerto Rico, claim lodging tax for those nights separately, as in CONUS."] : [])
@@ -846,7 +880,7 @@
     });
     if (v.outcome === V_EARLY) checks.push({
       from: "From: Early Return", title: "Early return",
-      items: ["Remove estimated expenses for the days you did not travel.", v.lodging === V_NONE ? "Attach your course completion certificate, amended orders, or other proof of the early return." : "Attach your course completion certificate, amended orders, or other proof of the early return, along with the final zero-balance lodging folio."]
+      items: ["Remove estimated expenses for the days you did not travel.", vZeroLodging() ? "Attach your course completion certificate, amended orders, or other proof of the early return." : "Attach your course completion certificate, amended orders, or other proof of the early return, along with the final zero-balance lodging folio."]
     });
     if (v.outcome === V_EXT) checks.push({
       from: "From: Changed Dates", title: "Extended or changed trip",
@@ -871,7 +905,8 @@
     var v = state.v;
     var gtc = [];
     var bank = [];
-    if (vHasLodging()) gtc.push(vMixed() ? "Lodging at every stop: CONUS lodging and separate CONUS lodging tax, plus foreign lodging including foreign lodging tax, if charged to your GTC" : vForeign() ? "Lodging, including foreign lodging tax, if charged to your GTC" : "Lodging and separate CONUS lodging tax, if charged to your GTC");
+    if (v.lodging === V_DOD) gtc.push("Government-arranged lodging charged to your GTC, including any lodging tax that appears on the folio");
+    else if (vHasLodging()) gtc.push(vMixed() ? "Lodging at every stop: CONUS lodging and separate CONUS lodging tax, plus foreign lodging including foreign lodging tax, if charged to your GTC" : vForeign() ? "Lodging, including foreign lodging tax, if charged to your GTC" : "Lodging and separate CONUS lodging tax, if charged to your GTC");
     if (v.lodging === V_MISSING && !vHasLodging()) gtc.push("Any lodging or other expense charged to your GTC");
     if (vRental()) gtc.push("Rental car, fuel or charging, tolls, and parking charged to your GTC");
     if (v.transport === V_GOV && v.gov === V_GOV_FUEL) gtc.push("GOV fuel charged to the GTC, plus any GOV tolls or parking charged to the GTC");
@@ -889,16 +924,16 @@
   function voucherAttachments() {
     var v = state.v;
     var attachments = ["Orders or authorization, and any approved amendments."];
-    if (vMulti() && v.lodging !== V_NONE && v.lodging) {
+    if (vMulti() && !vZeroLodging() && v.lodging) {
       if (v.lodging === V_HOTEL || v.lodging === V_DOD || v.missing === V_MISS_LODGING) {
         attachments.push(v.missing === V_MISS_LODGING
           ? "All itemized zero-balance lodging folios, one per stop or hotel, including a duplicate folio from the hotel for the missing receipt. Match each folio to the exact dates stayed."
-          : "All itemized zero-balance hotel or DoD lodging folios, one per stop or hotel, matching the exact dates stayed.");
+          : "All itemized zero-balance hotel or government-arranged lodging folios, one per stop or hotel, matching the exact dates stayed.");
       } else {
         attachments.push("If you used lodging at any stop, all itemized zero-balance lodging folios, one per stop or hotel, matching the exact dates stayed.");
       }
     } else {
-      if (v.lodging === V_HOTEL || v.lodging === V_DOD) attachments.push(v.lodging === V_HOTEL ? "Itemized zero-balance hotel folio." : "DoD lodging receipt showing a zero balance.");
+      if (v.lodging === V_HOTEL || v.lodging === V_DOD) attachments.push(v.lodging === V_HOTEL ? "Itemized zero-balance hotel folio." : "Itemized zero-balance receipt for government-arranged lodging charged to your GTC.");
       if (v.lodging === V_MISSING && v.missing === V_MISS_LODGING) attachments.push("Duplicate itemized zero-balance lodging folio from the hotel.");
     }
     if (v.outcome === V_CHANGE) attachments.push("Amended orders or documentation of the Authorizing Official's approval for the changed or added stops.");
@@ -947,6 +982,16 @@
       note: "Explain why no lodging is claimed.",
       template: "No lodging was used or claimed during this TDY because [FIELD CONDITIONS OR OTHER REASON]. Lodging is recorded as $0."
     });
+    if (v.lodging === V_GOV_FREE) flags.push({
+      name: "LODGING NOT USED",
+      note: "Explain that government quarters were provided at no cost to the traveler.",
+      template: "Government quarters were provided at no cost to the traveler. No lodging reimbursement is claimed, and lodging is recorded as $0."
+    });
+    if (v.lodging === V_DOD) flags.push({
+      name: "LODGING NOT USED / DID NOT BOOK IN DTS",
+      note: "Use this if DTS flags lodging because the stay was arranged outside DTS. The lodging was still charged to your GTC.",
+      template: "Government lodging was arranged directly by the unit/installation (e.g., DoD lodging / billeting block) outside DTS and was paid via GTC; itemized zero-balance receipt is attached."
+    });
     if (v.cna === V_CNA_YES) flags.push({
       name: "DOD LODGING NOT AVAILABLE",
       note: "Include the CNA number in DTS and attach the certificate.",
@@ -982,7 +1027,7 @@
     if (v.outcome === V_RET) out.push("Before editing, open the returned voucher and read the reviewer's comments in the Digital Signature and Document History (audit trail) sections. Correct that same voucher, then sign and resubmit it. Do not create a duplicate voucher.");
     if (v.length === V_LONG) out.push("For TDY longer than 45 days, Scheduled Partial Payments (SPP) are made every 30 days. On the final voucher, review previous SPPs and advances so you are not paid twice.");
     if (v.length === V_STD) out.push("Scheduled Partial Payments do not apply to a standard TDY of 45 days or less. Submit one final voucher after return.");
-    if (v.location) out.push(v.lodging === V_NONE ? "No lodging tax applies." : vTaxText());
+    if (v.location) out.push(vZeroLodging() ? "No lodging tax applies." : vTaxText());
     return out;
   }
 
@@ -1004,7 +1049,7 @@
       html += '<p class="muted">Based on Step 1: ' + esc(v.outcome) + " · " + esc(v.location) + " · " + esc(v.length) + "</p>";
       html += vChoice("transport", "2a. How did you actually travel?", [V_AIR, V_RENT, V_POV, V_POV_CHANGE, V_GOV]);
       if (v.transport === V_GOV) html += vChoice("gov", "Did you pay for GOV fuel, tolls, or parking on your GTC (or out of pocket)?", [V_GOV_NONE, V_GOV_FUEL, V_GOV_TOLL]);
-      html += vChoice("lodging", "2b. Lodging & Receipts Situation", [V_HOTEL, V_DOD, V_NONE, V_MISSING]);
+      html += vChoice("lodging", "2b. Lodging & Receipts Situation", [V_HOTEL, V_DOD, V_GOV_FREE, V_NONE, V_MISSING]);
       if (v.lodging === V_MISSING) html += vChoice("missing", "Which receipt is missing?", [V_MISS_LODGING].concat(vRental() ? [V_MISS_RENTAL] : []).concat([V_MISS_OTHER]));
       if (vNeedsCna()) html += vChoice("cna", "Did DoD lodging issue a Certificate of Non-Availability (CNA)?", [V_CNA_YES, V_CNA_NO]);
       if (ready) {
@@ -1014,7 +1059,7 @@
           checks.forEach(function (c) {
             html += '<div class="panel"><div class="btn-row"><span class="question-title">' + esc(c.title) + '</span><span class="badge">' + esc(c.from) + "</span></div>" + bullets(c.items) + "</div>";
           });
-          if (vMixed() && v.lodging !== V_NONE) {
+          if (vMixed() && !vZeroLodging()) {
             html += '<div class="two-col"><div class="section"><h2>CONUS hotel taxes</h2><p>Claim CONUS hotel taxes separately in Expenses as a non-mileage expense: Lodging Tax (CONUS/Non-Foreign). Enter only the room cost in Per Diem.</p></div>';
             html += '<div class="section"><h2>Foreign OCONUS hotel taxes</h2><p>Keep foreign OCONUS hotel taxes inside the daily lodging rate in Per Diem. Do not claim them again as a separate expense.</p></div></div>';
           }
@@ -1037,9 +1082,11 @@
         if (v.outcome === V_CHANGE) adj.push("Your stops changed. Remove per diem entries for locations you did not visit and use the rates for each actual TDY location and date.");
         if (v.outcome === V_SAME) adj.push("Replace the estimated per diem carried over from your authorization with your actual lodging costs.");
         if (v.lodging === V_NONE) adj.push("Set lodging to $0 for every night. If you were under field conditions, confirm with your Authorizing Official which meal and incidental rates apply.");
+        else if (v.lodging === V_GOV_FREE) adj.push("Government quarters were provided at no cost. Set lodging to $0 for every night and do not claim lodging reimbursement.");
+        else if (v.lodging === V_DOD) adj.push("Keep lodging reimbursement on. Match the number of lodging nights and each daily lodging cost to the itemized zero-balance receipt for the government-arranged stay charged to your GTC.");
         else if (v.lodging === V_MISSING && v.missing !== V_MISS_LODGING) adj.push("If you used lodging, enter the actual nights and daily costs from your itemized zero-balance folio. If you did not use lodging, set lodging to $0.");
         else adj.push(v.missing === V_MISS_LODGING ? "Enter lodging nights and daily costs only after obtaining a duplicate itemized zero-balance folio from the hotel." : "Match the number of lodging nights and each daily lodging cost to your itemized zero-balance folio.");
-        if (v.lodging !== V_NONE) adj.push(vTaxText());
+        if (!vZeroLodging()) adj.push(vTaxText());
         if (vForeign()) adj.push("Use the foreign per diem rates for your location and dates. If you stayed in government quarters on a U.S. installation OCONUS, check whether DTS applied the reduced OCONUS incidental amount and confirm it with your Authorizing Official.");
         if (v.length === V_LONG) adj.push("Check per diem across the full trip, including any changes in monthly foreign rates or seasonal rates.");
         if (vMulti() || v.outcome === V_CHANGE) {

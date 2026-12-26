@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Unofficial DTS and TDY travel helper for authorizations, vouchers, and JTR reference topics. Verify with the current JTR and your Authorizing Official.">
+  <meta name="color-scheme" content="light dark">
+  <title>DTS &amp; TDY Travel Guide</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("dts-theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <p class="eyebrow">Unofficial team helper</p>
+        <h1>DTS &amp; TDY Travel Guide</h1>
+        <p class="lede">Plain-language DTS authorization wizard and TDY reference library for your team. Helper only — verify with the current JTR and your Authorizing Official.</p>
+      </div>
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">
+        <span class="theme-toggle-label">Theme</span>
+      </button>
+    </div>
+    <p class="banner">This is not an official Department of Defense website. Do not enter personal, travel document, or funding information on this page.</p>
+    <nav class="tabs" aria-label="Guide sections">
+      <div class="tablist" role="tablist">
+        <button type="button" class="tab" role="tab" id="tab-before" data-tab="Before You Start" aria-controls="main" aria-selected="true">Before You Start</button>
+        <button type="button" class="tab" role="tab" id="tab-auth" data-tab="Authorization Wizard" aria-controls="main" aria-selected="false">Authorization Wizard</button>
+        <button type="button" class="tab" role="tab" id="tab-voucher" data-tab="Voucher Wizard" aria-controls="main" aria-selected="false">Voucher Wizard</button>
+        <button type="button" class="tab" role="tab" id="tab-library" data-tab="Reference Library" aria-controls="main" aria-selected="false">Reference Library</button>
+      </div>
+    </nav>
+  </header>
+  <main id="main" class="main" tabindex="-1"></main>
+  <footer class="site-footer">
+    <p>Helper only — verify with the current JTR and your authorizing official.</p>
+  </footer>
+  <noscript>
+    <p class="noscript">This guide needs JavaScript to run the wizards and reference search. Enable JavaScript and reload the page.</p>
+  </noscript>
+  <script src="app.js"></script>
+</body>
+</html>
